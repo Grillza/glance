@@ -1,0 +1,23 @@
+{{ template "document.html" . }}
+
+{{ define "document-title" }}Settings{{ end }}
+
+{{ define "document-head-after" }}
+<link rel="stylesheet" href='{{ .App.StaticAssetPath "css/settings.css" }}'>
+<script type="module" src='{{ .App.StaticAssetPath "js/settings.js" }}'></script>
+{{ end }}
+
+{{ define "document-body" }}
+<div class="settings content-bounds content-bounds-slim">
+    <header class="settings-header">
+        <a class="settings-back" href="{{ .App.Config.Server.BaseURL }}/" id="settings-back">← Dashboard</a>
+        <h1 class="visually-hidden">Settings</h1>
+        <nav class="settings-nav hide-scrollbars" id="settings-nav" aria-label="Settings sections"></nav>
+    </header>
+    <main id="settings-content">
+        <div class="settings-loading"><div class="loading-icon" aria-hidden="true"></div><span class="visually-hidden">Loading</span></div>
+    </main>
+    <div class="settings-save-bar" id="settings-save-bar" role="status"></div>
+</div>
+<noscript>The settings page needs JavaScript.</noscript>
+{{ end }}

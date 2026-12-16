@@ -310,6 +310,17 @@ function setupGroups() {
     }
 }
 
+function setupDockerContainerStacks() {
+    for (const toggle of findAll(".docker-container-stack-toggle")) {
+        const stack = toggle.closest(".docker-container").querySelector(".docker-container-stack");
+
+        toggle.addEventListener("click", () => {
+            stack.hidden = !stack.hidden;
+            toggle.setAttribute("aria-expanded", !stack.hidden);
+        });
+    }
+}
+
 function setupLazyImages() {
     const images = document.querySelectorAll("img[loading=lazy]");
 
@@ -772,6 +783,7 @@ async function setupPage() {
         setupCollapsibleLists();
         setupCollapsibleGrids();
         setupGroups();
+        setupDockerContainerStacks();
         setupMasonries();
         setupDynamicRelativeTime();
         setupLazyImages();

@@ -91,62 +91,8 @@ func Main() int {
 }
 
 func serveApp(configPath string) error {
-	// TODO: refactor if this gets any more complex, the current implementation is
-	// difficult to reason about due to all of the callbacks and simultaneous operations,
-	// use a single goroutine and a channel to initiate synchronous changes to the server
-	exitChannel := make(chan struct{})
-	hadValidConfigOnStartup := false
-	var stopServer func() error
-
-	onChange := func(newContents []byte) {
-		if stopServer != nil {
-			log.Println("Config file changed, reloading...")
-		}
-
-		config, err := newConfigFromYAML(newContents)
-		if err != nil {
-			log.Printf("Config has errors: %v", err)
-
-			if !hadValidConfigOnStartup {
-				close(exitChannel)
-			}
-
-			return
-		}
-
-		app, err := newApplication(config)
-		if err != nil {
-			log.Printf("Failed to create application: %v", err)
-
-			if !hadValidConfigOnStartup {
-				close(exitChannel)
-			}
-
-			return
-		}
-
-		if !hadValidConfigOnStartup {
-			hadValidConfigOnStartup = true
-		}
-
-		if stopServer != nil {
-			if err := stopServer(); err != nil {
-				log.Printf("Error while trying to stop server: %v", err)
-			}
-		}
-
-		go func() {
-			var startServer func() error
-			startServer, stopServer = app.server()
-
-			if err := startServer(); err != nil {
-				log.Printf("Failed to start server: %v", err)
-			}
-		}()
-	}
-
-	onErr := func(err error) {
-		log.Printf("Error watching config files: %v", err)
+	if err := createDefaultConfigIfMissing(configPath); err != nil {
+		return fmt.Errorf("creating default config: %w", err)
 	}
 
 	configContents, configIncludes, err := parseYAMLIncludes(configPath)
@@ -154,30 +100,34 @@ func serveApp(configPath string) error {
 		return fmt.Errorf("parsing config: %w", err)
 	}
 
+	server := newAppServer(configPath)
+	if err := server.apply(configContents); err != nil {
+		return err
+	}
+
+	onChange := func(newContents []byte) {
+		if server.isRunning(newContents) {
+			return
+		}
+
+		log.Println("Config file changed, reloading...")
+		if err := server.apply(newContents); err != nil {
+			log.Printf("Config has errors: %v", err)
+		}
+	}
+
+	onErr := func(err error) {
+		log.Printf("Error watching config files: %v", err)
+	}
+
 	stopWatching, err := configFilesWatcher(configPath, configContents, configIncludes, onChange, onErr)
 	if err == nil {
 		defer stopWatching()
 	} else {
-		log.Printf("Error starting file watcher, config file changes will require a manual restart. (%v)", err)
-
-		config, err := newConfigFromYAML(configContents)
-		if err != nil {
-			return fmt.Errorf("validating config file: %w", err)
-		}
-
-		app, err := newApplication(config)
-		if err != nil {
-			return fmt.Errorf("creating application: %w", err)
-		}
-
-		startServer, _ := app.server()
-		if err := startServer(); err != nil {
-			return fmt.Errorf("starting server: %w", err)
-		}
+		log.Printf("Error starting file watcher, changes made directly to config files will require a manual restart. (%v)", err)
 	}
 
-	<-exitChannel
-	return nil
+	return <-server.failed
 }
 
 func serveUpdateNoticeIfConfigLocationNotMigrated(configPath string) bool {

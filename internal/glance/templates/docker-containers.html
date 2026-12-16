@@ -1,48 +1,72 @@
 {{ template "widget-base.html" . }}
 
 {{- define "widget-content" }}
-<ul class="dynamic-columns list-gap-20 list-with-separator">
-    {{- range .Containers }}
-    <li class="docker-container flex items-center gap-15">
-        <div class="shrink-0" data-popover-type="html" data-popover-position="above" data-popover-offset="0.25" data-popover-margin="0.1rem" data-popover-max-width="400px" aria-hidden="true">
-            <img class="docker-container-icon{{ if .Icon.AutoInvert }} flat-icon{{ end }}" src="{{ .Icon.URL }}" alt="" loading="lazy">
-            <div data-popover-html>
-                <div class="color-highlight text-truncate block">{{ .Image }}</div>
-                <div>{{ .StateText }}</div>
-                {{- if .Children }}
-                <ul class="list list-gap-4 margin-top-10">
-                    {{- range .Children }}
-                    <li class="flex gap-7 items-center">
-                        <div class="margin-bottom-3">{{ template "state-icon" .StateIcon }}</div>
-                        <div class="color-highlight">{{ .Name }} <span class="size-h5 color-base">{{ .StateText }}</span></div>
-                    </li>
-                    {{- end }}
-                </ul>
-                {{- end }}
-            </div>
-        </div>
-
-        <div class="min-width-0 grow">
-            {{- if .URL }}
-            <a href="{{ .URL }}" class="color-highlight size-title-dynamic block text-truncate" {{ if not .SameTab }}target="_blank"{{ end }} rel="noreferrer">{{ .Name }}</a>
-            {{- else }}
-            <div class="color-highlight text-truncate size-title-dynamic">{{ .Name }}</div>
-            {{- end }}
-            {{- if .Description }}
-            <div class="text-truncate">{{ .Description }}</div>
-            {{- end }}
-        </div>
-
-        <div class="margin-left-auto shrink-0" data-popover-type="text" data-popover-position="above" data-popover-text="{{ .State }}" aria-label="{{ .State }}">
-        {{ template "state-icon" .StateIcon }}
-        </div>
-
-        <div class="visually-hidden" aria-label="{{ .StateText }}"></div>
-    </li>
-    {{- else }}
-    <div class="text-center">No containers available to show.</div>
+{{- range .Groups }}
+<div class="docker-container-group">
+    {{- if .Name }}
+    <h3 class="docker-container-group-title size-h5 uppercase color-subdue">{{ .Name }}</h3>
     {{- end }}
-</ul>
+    <ul class="dynamic-columns list-gap-20 list-with-separator">
+        {{- range .Containers }}
+        <li class="docker-container">
+            <div class="flex items-center gap-15">
+                {{ template "container" . }}
+            </div>
+            {{- if .Children }}
+            <ul class="docker-container-stack" hidden>
+                {{- range .Children }}
+                <li class="flex items-center gap-10">{{ template "container" . }}</li>
+                {{- end }}
+            </ul>
+            {{- end }}
+        </li>
+        {{- end }}
+    </ul>
+</div>
+{{- else }}
+<div class="text-center">No containers available to show.</div>
+{{- end }}
+{{- end }}
+
+{{- define "container" }}
+<div class="shrink-0" data-popover-type="html" data-popover-position="above" data-popover-offset="0.25" data-popover-margin="0.1rem" data-popover-max-width="400px" aria-hidden="true">
+    <img class="docker-container-icon{{ if .Icon.AutoInvert }} flat-icon{{ end }}" src="{{ .Icon.URL }}" alt="" loading="lazy">
+    <div data-popover-html>
+        <div class="color-highlight text-truncate block">{{ .Image }}</div>
+        <div>{{ .StateText }}</div>
+        {{- if .Children }}
+        <ul class="list list-gap-4 margin-top-10">
+            {{- range .Children }}
+            <li class="flex gap-7 items-center">
+                <div class="margin-bottom-3">{{ template "state-icon" .StateIcon }}</div>
+                <div class="color-highlight">{{ .Name }} <span class="size-h5 color-base">{{ .StateText }}</span></div>
+            </li>
+            {{- end }}
+        </ul>
+        {{- end }}
+    </div>
+</div>
+
+<div class="min-width-0 grow">
+    {{- if .URL }}
+    <a href="{{ .URL }}" class="color-highlight size-title-dynamic block text-truncate" {{ if not .SameTab }}target="_blank"{{ end }} rel="noreferrer">{{ .Name }}</a>
+    {{- else }}
+    <div class="color-highlight text-truncate size-title-dynamic">{{ .Name }}</div>
+    {{- end }}
+    {{- if .Description }}
+    <div class="text-truncate">{{ .Description }}</div>
+    {{- end }}
+</div>
+
+{{- if .Children }}
+<button class="docker-container-stack-toggle shrink-0" aria-expanded="false" aria-label="Show the {{ len .Children }} containers stacked under {{ .Name }}">+{{ len .Children }}</button>
+{{- end }}
+
+<div class="shrink-0" data-popover-type="text" data-popover-position="above" data-popover-text="{{ .State }}" aria-label="{{ .State }}">
+{{ template "state-icon" .StateIcon }}
+</div>
+
+<div class="visually-hidden" aria-label="{{ .StateText }}"></div>
 {{- end }}
 
 {{- define "state-icon" }}

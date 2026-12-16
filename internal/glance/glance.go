@@ -5,9 +5,8 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	"log"
+	"net"
 	"net/http"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,7 +24,7 @@ var (
 
 const STATIC_ASSETS_CACHE_DURATION = 24 * time.Hour
 
-var reservedPageSlugs = []string{"login", "logout"}
+var reservedPageSlugs = []string{"login", "logout", "settings"}
 
 type application struct {
 	Version   string
@@ -42,6 +41,9 @@ type application struct {
 	usernameHashToUsername map[string]string
 	authAttemptsMu         sync.Mutex
 	failedAuthAttempts     map[string]*failedAuthAttempt
+
+	// nil when the settings page is unavailable
+	settings *settingsManager
 }
 
 func newApplication(c *config) (*application, error) {
@@ -147,7 +149,8 @@ func newApplication(c *config) (*application, error) {
 	app.slugToPage[""] = &config.Pages[0]
 
 	providers := &widgetProviders{
-		assetResolver: app.StaticAssetPath,
+		assetResolver:     app.StaticAssetPath,
+		containerSettings: config.containerSettings,
 	}
 
 	for p := range config.Pages {
@@ -160,6 +163,10 @@ func newApplication(c *config) (*application, error) {
 
 		if slices.Contains(reservedPageSlugs, page.Slug) {
 			return nil, fmt.Errorf("page slug \"%s\" is reserved", page.Slug)
+		}
+
+		if other, exists := app.slugToPage[page.Slug]; exists && page.Slug != "" && other != page {
+			return nil, fmt.Errorf("pages \"%s\" and \"%s\" have the same slug \"%s\"", other.Title, page.Title, page.Slug)
 		}
 
 		app.slugToPage[page.Slug] = page
@@ -191,6 +198,14 @@ func newApplication(c *config) (*application, error) {
 				widget.setProviders(providers)
 			}
 		}
+	}
+
+	if config.HomePage != "" {
+		homePage, exists := app.slugToPage[config.HomePage]
+		if !exists {
+			return nil, fmt.Errorf("home-page: there is no page with the slug \"%s\"", config.HomePage)
+		}
+		app.slugToPage[""] = homePage
 	}
 
 	config.Server.BaseURL = strings.TrimRight(config.Server.BaseURL, "/")
@@ -272,7 +287,7 @@ func (p *page) updateOutdatedWidgets() {
 }
 
 func (a *application) resolveUserDefinedAssetPath(path string) string {
-	if strings.HasPrefix(path, "/assets/") {
+	if strings.HasPrefix(path, "/assets/") || strings.HasPrefix(path, "/user-icons/") {
 		return a.Config.Server.BaseURL + path
 	}
 
@@ -365,7 +380,28 @@ func (a *application) handlePageContentRequest(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	w.Write(responseBytes.Bytes())
+	w.Write(bytes.ReplaceAll(
+		responseBytes.Bytes(),
+		[]byte(autoHostPlaceholder),
+		[]byte(hostnameOfRequest(r)),
+	))
+}
+
+// The hostname the dashboard is being viewed from, without the port
+func hostnameOfRequest(r *http.Request) string {
+	host := r.Host
+	if hostname, _, err := net.SplitHostPort(host); err == nil {
+		host = hostname
+		if strings.Contains(host, ":") {
+			host = "[" + host + "]"
+		}
+	}
+
+	if host == "" || !serverAddressPattern.MatchString(host) {
+		return "localhost"
+	}
+
+	return host
 }
 
 func (a *application) addressOfRequest(r *http.Request) string {
@@ -444,7 +480,7 @@ func (a *application) VersionedAssetPath(asset string) string {
 		"?v=" + strconv.FormatInt(a.CreatedAt.Unix(), 10)
 }
 
-func (a *application) server() (func() error, func() error) {
+func (a *application) handler() http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /{$}", a.handlePageRequest)
@@ -492,38 +528,14 @@ func (a *application) server() (func() error, func() error) {
 		w.Write(a.parsedManifest)
 	})
 
-	var absAssetsPath string
 	if a.Config.Server.AssetsPath != "" {
-		absAssetsPath, _ = filepath.Abs(a.Config.Server.AssetsPath)
 		assetsFS := fileServerWithCache(http.Dir(a.Config.Server.AssetsPath), 2*time.Hour)
 		mux.Handle("/assets/{path...}", http.StripPrefix("/assets/", assetsFS))
 	}
 
-	server := http.Server{
-		Addr:              fmt.Sprintf("%s:%d", a.Config.Server.Host, a.Config.Server.Port),
-		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       10 * time.Second,
+	if a.settings != nil {
+		a.settings.registerRoutes(mux, a)
 	}
 
-	start := func() error {
-		log.Printf("Starting server on %s:%d (base-url: \"%s\", assets-path: \"%s\")\n",
-			a.Config.Server.Host,
-			a.Config.Server.Port,
-			a.Config.Server.BaseURL,
-			absAssetsPath,
-		)
-
-		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			return err
-		}
-
-		return nil
-	}
-
-	stop := func() error {
-		return server.Close()
-	}
-
-	return start, stop
+	return mux
 }

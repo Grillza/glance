@@ -24,3 +24,41 @@
     width: 2rem;
     height: 2rem;
 }
+
+.docker-container-group + .docker-container-group {
+    margin-top: 2.5rem;
+}
+
+.docker-container-group-title {
+    margin-bottom: 1.2rem;
+}
+
+.docker-container-stack-toggle {
+    padding: 0.1rem 0.7rem;
+    border-radius: var(--border-radius);
+    background: var(--color-widget-background-highlight);
+    font-size: var(--font-size-h5);
+    transition: color .2s;
+}
+
+.docker-container-stack-toggle:hover, .docker-container-stack-toggle[aria-expanded=true] {
+    color: var(--color-text-highlight);
+}
+
+.docker-container-stack {
+    margin: 1rem 0 0.3rem 1.3rem;
+    padding-left: 1.5rem;
+    border-left: 1px solid var(--color-separator);
+}
+
+.docker-container-stack > li + li {
+    margin-top: 0.8rem;
+}
+
+.docker-container-stack .docker-container-icon {
+    width: 2rem;
+}
+
+.docker-container-stack .size-title-dynamic {
+    font-size: var(--font-size-base);
+}

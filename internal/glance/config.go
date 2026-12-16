@@ -34,6 +34,8 @@ type config struct {
 		Proxied    bool   `yaml:"proxied"`
 		AssetsPath string `yaml:"assets-path"`
 		BaseURL    string `yaml:"base-url"`
+
+		DisableSettings bool `yaml:"disable-settings"`
 	} `yaml:"server"`
 
 	Auth struct {
@@ -47,7 +49,8 @@ type config struct {
 
 	Theme struct {
 		themeProperties `yaml:",inline"`
-		CustomCSSFile   string `yaml:"custom-css-file"`
+		CustomCSSFile   string       `yaml:"custom-css-file"`
+		CustomCSS       template.CSS `yaml:"custom-css"`
 
 		DisablePicker bool                                     `yaml:"disable-picker"`
 		Presets       orderedYAMLMap[string, *themeProperties] `yaml:"presets"`
@@ -65,7 +68,11 @@ type config struct {
 		AppBackgroundColor string        `yaml:"app-background-color"`
 	} `yaml:"branding"`
 
-	Pages []page `yaml:"pages"`
+	// Slug of the page shown at the root, defaults to the first one
+	HomePage string `yaml:"home-page"`
+	Pages    []page `yaml:"pages"`
+
+	containerSettings *containerSettingsStore `yaml:"-"`
 }
 
 type user struct {
@@ -253,6 +260,11 @@ func recursiveParseYAMLIncludes(mainFilePath string, includes map[string]struct{
 		return nil, nil, fmt.Errorf("reading %s: %w", mainFilePath, err)
 	}
 
+	return expandYAMLIncludes(mainFileContents, mainFilePath, includes, depth)
+}
+
+// Same as reading the file at the given path but with contents that haven't necessarily been written to it
+func expandYAMLIncludes(mainFileContents []byte, mainFilePath string, includes map[string]struct{}, depth int) ([]byte, map[string]struct{}, error) {
 	mainFileAbsPath, err := filepath.Abs(mainFilePath)
 	if err != nil {
 		return nil, nil, fmt.Errorf("getting absolute path of %s: %w", mainFilePath, err)

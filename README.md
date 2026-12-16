@@ -1,3 +1,20 @@
+> This is a fork of [Glance](https://github.com/glanceapp/glance) which can be set up entirely in the browser.
+>
+> ```sh
+> docker compose up -d --build
+> ```
+>
+> Then open `http://<your server>:8086` and use the settings button in the top right. There's no need to create a
+> config first. Everything is kept in `./config`: `glance.yml` (tabs, widgets, theme), `containers.yml` (names, icons,
+> groups, stacks and links of containers), `icons/` (uploads) and `backups/` (the previous 20 versions of `glance.yml`).
+>
+> Anyone who can open the dashboard can also change it until you add a user under Settings → Login.
+> To turn the settings page off, add `disable-settings: true` under `server` in `glance.yml`.
+>
+> Additions to the config: `home-page` (slug of the tab to open first), `theme.custom-css`, the `upload:` icon prefix, and
+> `stopped-only` and `hide-groups` for the `docker-containers` widget. Existing configs and `glance.*` container labels keep working,
+> what's set in the browser takes priority over labels.
+
 <p align="center"><img src="docs/logo.png"></p>
 <h1 align="center">Glance</h1>
 <p align="center">

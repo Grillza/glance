@@ -149,6 +149,12 @@ func newCustomIconField(value string) customIconField {
 		return field
 	}
 
+	if prefix == "upload" {
+		// Relative to the page so that it also works when using a base URL
+		field.URL = template.URL("user-icons/" + url.PathEscape(icon))
+		return field
+	}
+
 	basename, ext, found := strings.Cut(icon, ".")
 	if !found {
 		ext = "svg"

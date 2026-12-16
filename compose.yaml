@@ -1,0 +1,13 @@
+services:
+  glance:
+    build: .
+    image: glance-custom:local
+    container_name: glance-custom
+    restart: unless-stopped
+    ports:
+      - 8086:8080
+    volumes:
+      # Everything set up in the browser is kept in here
+      - ./config:/app/config
+      # Needed for listing containers
+      - /var/run/docker.sock:/var/run/docker.sock:ro
